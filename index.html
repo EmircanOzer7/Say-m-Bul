@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tahmin.</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#141518;--card:#1d1f24;--line:#2e313a;--text:#e8e5de;--mute:#8d919c;--mine:#2c3852;--ok:#9ecfae;--no:#c98b8b;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font:400 16px Grift,Outfit,system-ui,sans-serif;height:100dvh;display:flex;flex-direction:column;padding:14px;gap:12px;max-width:900px;margin:auto}
+h1{font-size:2rem;font-weight:800;letter-spacing:-.04em}
+[hidden]{display:none!important}
+input,button{font:inherit;color:inherit;border-radius:14px;border:1px solid var(--line);background:var(--card);padding:12px 16px;min-width:0}
+button{cursor:pointer;font-weight:600}
+button.main{background:var(--text);color:var(--bg);border:0}
+button.on{border-color:var(--text)}
+button:disabled,input:disabled{opacity:.4}
+:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+.num{font-weight:800;letter-spacing:.18em;text-align:center}
+#lobby{margin:auto;width:100%;max-width:360px;display:grid;gap:14px;text-align:center}
+#lobby h1{font-size:4.5rem}
+.row{display:flex;gap:8px}.row>*{flex:1}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+header div{font-size:.85rem;color:var(--mute);text-align:right}
+header b{color:var(--text);letter-spacing:.1em}
+#game{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+#mid{flex:1;min-height:0;display:flex;gap:10px}
+#chatWrap{flex:1;display:flex;flex-direction:column;background:var(--card);border-radius:18px;min-width:0}
+.heads{display:flex;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line);color:var(--mute);font-size:.85rem}
+#chat{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.msg{align-self:flex-start;background:var(--line);padding:9px 14px;border-radius:18px 18px 18px 4px;max-width:75%}
+.msg.me{align-self:flex-end;background:var(--mine);border-radius:18px 18px 4px 18px;text-align:right}
+.msg small{display:block;color:var(--mute);letter-spacing:.2em}
+.msg strong{font-size:1.25rem;font-weight:800;white-space:nowrap}
+.msg strong{display:flex;gap:6px;justify-content:flex-end;margin-top:2px}
+.msg strong>*{width:1.1em;text-align:center;font-style:normal}
+.msg span{color:var(--mute)}
+.msg i{color:var(--ok)}
+#fx{position:fixed;inset:0;z-index:5;display:grid;place-content:center;gap:18px;text-align:center;background:#141518e6;overflow:hidden;cursor:pointer}
+#fx h2{font-size:3.2rem;font-weight:800;animation:pop .6s cubic-bezier(.2,1.6,.4,1) both}
+#fx .d{display:flex;gap:8px;justify-content:center}
+#fx .d b{width:42px;line-height:58px;font-size:2rem;border-radius:12px;background:var(--ok);color:var(--bg);animation:flip .6s both}
+#fx.lose .d b{background:var(--no)}
+#fx em{position:absolute;top:-30px;font-style:normal;font-weight:800;animation:fall linear forwards;pointer-events:none}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
+@keyframes flip{from{transform:rotateX(90deg) translateY(20px);opacity:0}}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+@media(prefers-reduced-motion:reduce){#fx *{animation:none!important}#fx em{display:none}}
+.sys{align-self:center;color:var(--mute);font-size:.85rem;text-align:center}
+#notes{display:flex;gap:4px;background:var(--card);border-radius:18px;padding:10px 8px;overflow-y:auto}
+.col{display:flex;flex-direction:column;gap:3px;text-align:center;font-size:.85rem}
+.col b{color:var(--ok);height:20px}
+.col span{width:20px;border-radius:6px}
+.col span.x{color:var(--no);text-decoration:line-through;background:#c98b8b22}
+.col span.y{background:var(--ok);color:var(--bg);font-weight:800}
+#status{text-align:center;color:var(--mute);min-height:1.3em}
+#bar input{flex:1;font-size:1.4rem}
+#bar button{flex:none}
+@media(max-width:600px){#mid{flex-direction:column}#notes{justify-content:center;max-height:32%;flex:none}}
+</style>
+</head>
+<body>
+<section id="lobby">
+  <h1>Tahmin.</h1>
+  <p>Kaç haneli oynanacak?</p>
+  <div class="row" id="sizes"></div>
+  <button class="main" id="create">Oda kur</button>
+  <div class="row"><input id="code" class="num" placeholder="KOD" maxlength="5" autocomplete="off"><button id="join">Odaya katıl</button></div>
+  <button id="ai">Yapay zekâya karşı oyna</button>
+  <p id="err" role="alert"></p>
+</section>
+<header hidden id="top"><h1>Tahmin.</h1><div>Oda <b id="room"></b> <button id="copy">Kopyala</button><br>Senin sayın: <b id="mySecret">—</b></div></header>
+<main id="game" hidden>
+  <div id="mid">
+    <div id="chatWrap"><div class="heads"><span>Rakibin</span><span>Sen</span></div><div id="chat" aria-live="polite"></div></div>
+    <div id="notes" aria-label="Basamaklara göre denediğin rakamlar"></div>
+  </div>
+  <p id="status"></p>
+  <form class="row" id="bar"><input id="num" class="num" inputmode="numeric" autocomplete="off"><button class="main" id="send">Gönder</button><button type="button" id="again" hidden>Yeni tur</button></form>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), PRE='tahmin-oyunu-';
+let n=3, peer, conn, host, secret, theirReady, myTurn, over, waiting, found, wrong, starter=true, timer;
+
+[3,4,5,6,7].forEach(k=>{
+  const b=document.createElement('button');
+  b.textContent=k; b.className=k===n?'on':'';
+  b.onclick=()=>{n=k;[...$('sizes').children].forEach(c=>c.className=c===b?'on':'')};
+  $('sizes').append(b);
+});
+
+function fail(t){$('err').textContent=t;$('create').disabled=$('join').disabled=false}
+function start(code,isHost){
+  if(!window.Peer) return fail('Bağlantı kütüphanesi yüklenemedi. İnterneti kontrol edip sayfayı yenile.');
+  host=isHost; $('create').disabled=$('join').disabled=true;
+  $('err').textContent='Bağlanıyor…';
+  peer?.destroy();
+  peer=host?new Peer(PRE+code):new Peer();
+  peer.on('open',()=>{
+    if(host){ if(!conn){show(code);status('Arkadaşına '+code+' kodunu gönder. Bekleniyor…')} }
+    else if(!conn) wire(peer.connect(PRE+code,{reliable:true}),code);
+  });
+  peer.on('connection',c=>{ if(conn) return c.on('open',()=>c.close()); wire(c,code) });
+  const p=peer;
+  clearTimeout(timer);
+  timer=setTimeout(()=>{
+    if(host?p.open:conn?.open) return;
+    p.destroy();conn=null;
+    fail('Bağlantı kurulamadı. Dosyayı önizlemede değil, tarayıcıda ya da GitHub Pages linkinden aç. Sorun sürerse başka bir ağ dene.');
+  },12000);
+  p.on('disconnected',()=>setTimeout(()=>{if(!p.destroyed&&p.disconnected)p.reconnect()},1000));
+  peer.on('error',e=>{
+    if(e.type==='peer-unavailable') fail('Bu kodla açık bir oda yok. Kodu kontrol et.');
+    else if(e.type==='unavailable-id'&&!conn) create();
+    else if(!conn) fail('Bağlanılamadı ('+e.type+'). Tekrar dene.');
+  });
+}
+function create(){
+  const a='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  start(Array.from({length:5},()=>a[Math.random()*a.length|0]).join(''),true);
+}
+function wire(c,code){
+  conn=c;
+  c.on('open',()=>{show(code); if(host){c.send({t:'hello',n});newRound()}});
+  c.on('data',receive);
+  c.on('close',()=>{over=true;lock(true);$('again').hidden=true;status('Rakip ayrıldı. Yeni oda için sayfayı yenile.')});
+}
+function show(code){
+  $('lobby').hidden=true;$('top').hidden=$('game').hidden=false;
+  $('room').textContent=code; lock(true);
+}
+function status(t){$('status').textContent=t}
+function lock(v){$('num').disabled=$('send').disabled=v}
+function add(el){$('chat').append(el);$('chat').scrollTop=1e9}
+function sys(t){const p=document.createElement('p');p.className='sys';p.textContent=t;add(p)}
+
+function newRound(){
+  $('fx')?.remove();
+  secret=null;theirReady=over=waiting=myTurn=false;
+  found=Array(n).fill(null); wrong=Array.from({length:n},()=>new Set());
+  $('chat').textContent='';$('mySecret').textContent='—';$('again').hidden=true;
+  $('num').maxLength=n;$('num').value='';$('num').placeholder='•'.repeat(n);
+  lock(false);notes();
+  status(n+' haneli gizli sayını yaz. Rakibin göremez.');
+}
+function turn(){
+  if(over) return;
+  if(!secret) return;
+  if(!theirReady){lock(true);return status('Rakibin sayısını seçiyor…')}
+  lock(!myTurn);
+  status(myTurn?'Sıra sende. Tahminini yaz.':'Sıra rakibinde…');
+}
+function notes(){
+  $('notes').textContent='';
+  for(let i=0;i<n;i++){
+    const col=document.createElement('div');col.className='col';
+    const h=document.createElement('b');h.textContent=found[i]??'_';col.append(h);
+    for(let d=0;d<10;d++){
+      const s=document.createElement('span');s.textContent=d;
+      s.className=found[i]===''+d?'y':wrong[i].has(''+d)?'x':'';
+      col.append(s);
+    }
+    $('notes').append(col);
+  }
+}
+function bubble(guess,pat,me){
+  const m=document.createElement('div');m.className='msg'+(me?' me':'');
+  const s=document.createElement('small');s.textContent=guess;
+  const r=document.createElement('strong');
+  [...pat].forEach(ch=>{
+    const x=document.createElement(ch==='?'?'span':'i');x.textContent=ch==='?'?'_':ch;
+    r.append(x);
+  });
+  m.append(s,r);add(m);
+}
+function celebrate(num,win){
+  const fx=document.createElement('div');fx.id='fx';fx.className=win?'':'lose';
+  const h=document.createElement('h2');h.textContent=win?'Bildin!':'Rakip bildi';
+  const row=document.createElement('div');row.className='d';
+  [...num].forEach((c,i)=>{const b=document.createElement('b');b.textContent=c;b.style.animationDelay=.3+i*.15+'s';row.append(b)});
+  const p=document.createElement('p');p.textContent=win?'Rakibin sayısını buldun':'Rakibin gizli sayısı';
+  fx.append(h,row,p);
+  if(win) for(let i=0;i<70;i++){
+    const e=document.createElement('em');e.textContent=Math.random()*10|0;
+    e.style.cssText=`left:${Math.random()*100}%;color:hsl(${Math.random()*360} 65% 72%);font-size:${14+Math.random()*22}px;animation-duration:${2+Math.random()*2}s;animation-delay:${Math.random()*1.2}s`;
+    fx.append(e);
+  }
+  fx.onclick=()=>fx.remove();
+  setTimeout(()=>fx.remove(),5000);
+  document.body.append(fx);
+}
+const valid=v=>typeof v==='string'&&v.length===n&&/^\d+$/.test(v);
+
+function receive(d){
+  if(d.t==='hello'&&!host&&d.n>=3&&d.n<=7){n=d.n;newRound()}
+  if(d.t==='ready'){theirReady=true;turn()}
+  if(d.t==='guess'&&secret&&!over&&!myTurn&&valid(d.g)){
+    const p=[...d.g].map((c,i)=>c===secret[i]?c:'?').join(''), win=d.g===secret;
+    bubble(d.g,p,false);
+    conn.send({t:'result',g:d.g,p,win});
+    if(win){over=true;lock(true);status('Rakibin sayını bildi.')}
+    else{myTurn=true;turn()}
+  }
+  if(d.t==='result'&&waiting&&valid(d.g)&&typeof d.p==='string'&&d.p.length===n){
+    waiting=false;
+    [...d.g].forEach((c,i)=>{d.p[i]===c?found[i]=c:wrong[i].add(c)});
+    bubble(d.g,d.p,true);notes();
+    if(d.win){over=true;status('Bildin, kazandın!');celebrate(d.g,true);sys('Kazandın. Rakibin sayısı: '+d.g);conn.send({t:'reveal',s:secret});$('again').hidden=false}
+    else turn();
+  }
+  if(d.t==='reveal'&&over&&valid(d.s)){sys('Rakip kazandı. Sayısı: '+d.s);celebrate(d.s,false);$('again').hidden=false}
+  if(d.t==='again'&&over){starter=!starter;newRound()}
+}
+
+$('bar').onsubmit=e=>{
+  e.preventDefault();
+  const v=$('num').value;
+  if($('send').disabled||over) return;
+  if(!valid(v)) return status('Tam '+n+' rakam yazmalısın.');
+  $('num').value='';
+  if(!secret){
+    secret=v;$('mySecret').textContent=v;
+    myTurn=host===starter;
+    conn.send({t:'ready'});turn();
+  }else if(myTurn){
+    myTurn=false;waiting=true;lock(true);
+    conn.send({t:'guess',g:v});
+  }
+};
+$('num').oninput=()=>{$('num').value=$('num').value.replace(/\D/g,'')};
+$('create').onclick=create;
+
+// Yapay zekâ rakip: senin sayını görmez, yalnızca tahminlerinin sonucunu kullanır.
+function startBot(){
+  clearTimeout(timer);peer?.destroy();peer=null;
+  host=true;
+  let botSecret, cand;
+  const pick=a=>a[Math.random()*a.length|0];
+  const guess=()=>setTimeout(()=>receive({t:'guess',g:cand.map(pick).join('')}),900);
+  const bot=d=>{
+    if(d.t==='ready'){
+      botSecret=Array.from({length:n},()=>Math.random()*10|0).join('');
+      cand=Array.from({length:n},()=>[...'0123456789']);
+      receive({t:'ready'});
+      if(!myTurn) guess();
+    }
+    if(d.t==='guess'){
+      const p=[...d.g].map((c,i)=>c===botSecret[i]?c:'?').join(''), win=d.g===botSecret;
+      receive({t:'result',g:d.g,p,win});
+      if(!win) guess();
+    }
+    if(d.t==='result'){
+      cand=cand.map((a,i)=>d.p[i]===d.g[i]?[d.g[i]]:a.filter(x=>x!==d.g[i]));
+      if(d.win) receive({t:'reveal',s:botSecret});
+    }
+  };
+  conn={send:d=>setTimeout(()=>bot(d),500)};
+  show('AI');$('copy').hidden=true;newRound();
+}
+$('ai').onclick=startBot;
+$('join').onclick=()=>{const c=$('code').value.trim().toUpperCase();c.length===5?start(c,false):fail('5 karakterli oda kodunu yaz.')};
+$('copy').onclick=()=>navigator.clipboard?.writeText($('room').textContent);
+$('again').onclick=()=>{conn.send({t:'again'});starter=!starter;newRound()};
+</script>
+</body>
+</html>
