@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <title>Tahmin.</title>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -57,7 +57,14 @@ header b{color:var(--text);letter-spacing:.1em}
 #status{text-align:center;color:var(--mute);min-height:1.3em}
 #bar input{flex:1;font-size:1.4rem}
 #bar button{flex:none}
-@media(max-width:600px){#mid{flex-direction:column}#notes{justify-content:center;max-height:32%;flex:none}}
+header,#bar,#talk,#status{flex:none}
+#top h1{margin-right:auto}
+#chatWrap,#chat{min-height:0}
+#mid,#game{overflow:hidden}
+#chat>*{flex-shrink:0}
+#talk input{flex:1}#talk button{flex:none}
+.msg.talk{overflow-wrap:anywhere}
+@media(max-width:600px){#mid{flex-direction:column}#notes{justify-content:center;max-height:32%;flex:0 1 auto;min-height:0}}
 </style>
 </head>
 <body>
@@ -70,13 +77,14 @@ header b{color:var(--text);letter-spacing:.1em}
   <button id="ai">Yapay zekâya karşı oyna</button>
   <p id="err" role="alert"></p>
 </section>
-<header hidden id="top"><h1>Tahmin.</h1><div>Oda <b id="room"></b> <button id="copy">Kopyala</button><br>Senin sayın: <b id="mySecret">—</b></div></header>
+<header hidden id="top"><h1>Tahmin.</h1><button id="chatBtn" aria-label="Mesaj yaz" aria-expanded="false">💬</button><div>Oda <b id="room"></b> <button id="copy">Kopyala</button><br>Senin sayın: <b id="mySecret">—</b></div></header>
 <main id="game" hidden>
   <div id="mid">
     <div id="chatWrap"><div class="heads"><span>Rakibin</span><span>Sen</span></div><div id="chat" aria-live="polite"></div></div>
     <div id="notes" aria-label="Basamaklara göre denediğin rakamlar"></div>
   </div>
   <p id="status"></p>
+  <form class="row" id="talk" hidden><input id="text" maxlength="120" placeholder="Mesaj yaz…" autocomplete="off" enterkeyhint="send"><button>Yolla</button></form>
   <form class="row" id="bar"><input id="num" class="num" inputmode="numeric" autocomplete="off"><button class="main" id="send">Gönder</button><button type="button" id="again" hidden>Yeni tur</button></form>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -193,7 +201,12 @@ function celebrate(num,win){
 }
 const valid=v=>typeof v==='string'&&v.length===n&&/^\d+$/.test(v);
 
+function say(t,me){
+  const m=document.createElement('div');m.className='msg talk'+(me?' me':'');
+  m.textContent=t;add(m);
+}
 function receive(d){
+  if(d.t==='chat'&&typeof d.m==='string') say(d.m.slice(0,120),false);
   if(d.t==='hello'&&!host&&d.n>=3&&d.n<=7){n=d.n;newRound()}
   if(d.t==='ready'){theirReady=true;turn()}
   if(d.t==='guess'&&secret&&!over&&!myTurn&&valid(d.g)){
@@ -256,10 +269,31 @@ function startBot(){
       if(d.win) receive({t:'reveal',s:botSecret});
     }
   };
-  conn={send:d=>setTimeout(()=>bot(d),500)};
+  conn={open:true,send:d=>setTimeout(()=>bot(d),500)};
   show('AI');$('copy').hidden=true;newRound();
 }
 $('ai').onclick=startBot;
+$('chatBtn').onclick=()=>{
+  const open=$('talk').hidden;
+  $('talk').hidden=!open;$('chatBtn').setAttribute('aria-expanded',open);
+  $('chatBtn').className=open?'on':'';
+  if(open) $('text').focus();
+  $('chat').scrollTop=1e9;
+};
+$('talk').onsubmit=e=>{
+  e.preventDefault();
+  const t=$('text').value.trim();
+  if(!t) return;
+  if(!conn?.open) return status('Rakip henüz bağlı değil.');
+  conn.send({t:'chat',m:t});say(t,true);$('text').value='';
+};
+// Telefon klavyesi açılınca sayfayı görünen alana sığdır.
+const fit=()=>{
+  if(visualViewport.scale>1.05) return;
+  document.body.style.height=visualViewport.height+'px';
+  window.scrollTo(0,0);$('chat').scrollTop=1e9;
+};
+window.visualViewport?.addEventListener('resize',fit);
 $('join').onclick=()=>{const c=$('code').value.trim().toUpperCase();c.length===5?start(c,false):fail('5 karakterli oda kodunu yaz.')};
 $('copy').onclick=()=>navigator.clipboard?.writeText($('room').textContent);
 $('again').onclick=()=>{conn.send({t:'again'});starter=!starter;newRound()};
